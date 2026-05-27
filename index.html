@@ -1,0 +1,1128 @@
+<!DOCTYPE html>
+<html lang="th" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NattDev Bill Receipt Generator</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tailwind CSS Config for Light/Dark Mode -->
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        sevenGreen: '#00843D',
+                        sevenOrange: '#EE7203',
+                        sevenRed: '#E41C2D'
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Prompt & Google Fonts (Mitr & Sarabun for Thai Professional style) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Mitr:wght@300;400;500;600&family=Sarabun:ital,wght@0,300;0,400;0,700;1,400&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <!-- FontAwesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body {
+            font-family: 'Sarabun', sans-serif;
+        }
+        .heading-font {
+            font-family: 'Mitr', sans-serif;
+        }
+        .receipt-font {
+            font-family: 'Share Tech Mono', 'Sarabun', monospace;
+        }
+        /* Style for printing thermal receipt */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #thermal-receipt-slip, #thermal-receipt-slip * {
+                visibility: visible;
+            }
+            #thermal-receipt-slip {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 80mm;
+                margin: 0;
+                padding: 10px;
+                border: none !important;
+                box-shadow: none !important;
+                background: white !important;
+                color: black !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 transition-colors duration-200 min-h-full flex flex-col dark:bg-slate-950 dark:text-slate-100">
+
+    <!-- HEADER / NAVIGATION -->
+    <header class="sticky top-0 z-40 w-full backdrop-blur-md border-b bg-white/95 border-slate-200 dark:bg-slate-900/95 dark:border-slate-800 no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <!-- Logo -->
+                <div class="flex items-center space-x-3">
+                    <div class="flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-tr from-sevenGreen to-sevenOrange shadow-md">
+                        <i class="fa-solid fa-receipt text-white text-lg"></i>
+                    </div>
+                    <div>
+                        <span class="font-bold text-lg heading-font bg-gradient-to-r from-sevenGreen to-emerald-500 bg-clip-text text-transparent">
+                            NattDev
+                        </span>
+                        <span class="text-[9px] block text-slate-400 font-semibold tracking-wider -mt-1">RECEIPT CREATOR</span>
+                    </div>
+                </div>
+
+                <!-- Desktop Nav -->
+                <nav class="hidden md:flex space-x-1 text-sm font-medium">
+                    <button onclick="switchTab('generator')" id="nav-generator" class="px-4 py-2 rounded-lg text-sevenGreen bg-slate-100 dark:bg-slate-800">
+                        <i class="fa-solid fa-file-invoice-dollar mr-1"></i> สร้างบิลใหม่
+                    </button>
+                    <button onclick="switchTab('admin')" id="nav-admin" class="px-4 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300">
+                        <i class="fa-solid fa-shield-halved mr-1"></i> แผงควบคุม Admin
+                    </button>
+                </nav>
+
+                <!-- Quick Actions (Dark Mode toggle & External contacts) -->
+                <div class="flex items-center space-x-2">
+                    <button onclick="toggleDarkMode()" class="p-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition-colors text-slate-600 dark:text-amber-400">
+                        <i id="theme-icon" class="fa-solid fa-moon"></i>
+                    </button>
+                    <button onclick="switchTab('admin')" class="md:hidden p-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                        <i class="fa-solid fa-shield-halved"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- BANNER HERO -->
+    <div class="relative overflow-hidden bg-gradient-to-r from-sevenGreen via-emerald-700 to-sevenOrange text-white py-8 px-4 sm:px-6 lg:px-8 shadow-inner no-print">
+        <div class="absolute inset-0 bg-black/10 mix-blend-multiply"></div>
+        <div class="max-w-7xl mx-auto relative z-10 flex flex-col md:flex-row items-center justify-between gap-6">
+            <div>
+                <div class="inline-flex items-center gap-1.5 px-3 py-1 bg-white/20 backdrop-blur-md rounded-full text-xs font-semibold mb-3">
+                    <i class="fa-solid fa-sparkles text-amber-300"></i>
+                    <span>Production Ready v2.5</span>
+                </div>
+                <h1 class="text-3xl md:text-4xl font-extrabold tracking-tight heading-font">NattDev Bill Receipt Generator</h1>
+                <p class="mt-1.5 text-slate-100 text-sm md:text-base max-w-xl">
+                    ระบบสร้างบิล ใบเสร็จรับเงิน และรายละเอียดชำระเงินสไตล์ Thermal Slip (7-Eleven) พิมพ์ได้จริง สแกนรับเงินได้ทันที
+                </p>
+            </div>
+            
+            <!-- Quick social stats -->
+            <div class="flex flex-wrap gap-2 text-xs">
+                <a href="https://www.facebook.com/share/1B5CFE3BBC/?mibextid=wwXIfr" target="_blank" class="flex items-center gap-2 px-3 py-2 bg-white/10 hover:bg-white/20 backdrop-blur-md rounded-lg transition-all border border-white/10">
+                    <i class="fa-brands fa-facebook text-blue-400"></i>
+                    <span>Facebook Page</span>
+                </a>
+                <a href="https://line.me/ti/g2/AMkf59O56XfZQn1Tgp_ER7Jqpm-ObPGyWR15MQ" target="_blank" class="flex items-center gap-2 px-3 py-2 bg-white/10 hover:bg-white/20 backdrop-blur-md rounded-lg transition-all border border-white/10">
+                    <i class="fa-brands fa-line text-green-400"></i>
+                    <span>LINE Group</span>
+                </a>
+                <div class="flex items-center gap-2 px-3 py-2 bg-white/10 backdrop-blur-md rounded-lg border border-white/10">
+                    <i class="fa-solid fa-phone text-orange-400"></i>
+                    <span>063-769-5934</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN CONTAINER -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-grow w-full">
+        
+        <!-- SYSTEM NOTIFICATION (Maintenance Alert Mock) -->
+        <div id="maintenance-banner" class="hidden bg-amber-500 text-white py-3 px-4 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 mb-6 no-print">
+            <i class="fa-solid fa-triangle-exclamation animate-pulse"></i>
+            <span>ขณะนี้ระบบปรับปรุงระบบชั่วคราว (Maintenance Mode) ฟังก์ชันบางส่วนอาจถูกจำกัด</span>
+        </div>
+
+        <!-- TWO COLUMNS WORKSPACE FOR GENERATOR -->
+        <div id="tab-generator-content" class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            
+            <!-- LEFT COLUMN: GENERATOR FORM -->
+            <div class="lg:col-span-7 space-y-6 no-print">
+                
+                <!-- 1. Store & Customer details -->
+                <div class="p-6 rounded-2xl border bg-white border-slate-200 dark:bg-slate-900 dark:border-slate-800 shadow-sm">
+                    <div class="flex items-center gap-2 pb-4 mb-4 border-b border-slate-100 dark:border-slate-800 text-sevenGreen">
+                        <i class="fa-solid fa-store text-lg"></i>
+                        <h2 class="font-bold text-lg heading-font">ข้อมูลร้านค้าและลูกค้า</h2>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                          <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">ชื่อร้านค้า (หัวใบเสร็จ)</label>
+                          <input type="text" id="shopName" value="บริษัท แนทเดฟ จำกัด (มหาชน)" oninput="updateReceipt()" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm dark:bg-slate-800 dark:border-slate-700">
+                        </div>
+                        <div>
+                          <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">ชื่อย่อโลโก้ (ในกรอบดำ)</label>
+                          <input type="text" id="shopLogoText" value="NattDev PCL." oninput="updateReceipt()" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm dark:bg-slate-800 dark:border-slate-700">
+                        </div>
+                        <div>
+                          <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">ชื่อลูกค้า</label>
+                          <input type="text" id="customerName" value="คุณสมมุติ รักเรียนดี" oninput="updateReceipt()" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm dark:bg-slate-800 dark:border-slate-700">
+                        </div>
+                        <div>
+                          <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">ที่อยู่ผู้ซื้อ (ถ้ามี)</label>
+                          <input type="text" id="customerAddress" value="456/78 เขตพญาไท กรุงเทพมหานคร" oninput="updateReceipt()" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm dark:bg-slate-800 dark:border-slate-700">
+                        </div>
+                        <div>
+                          <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">เลขที่ใบเสร็จ</label>
+                          <div class="flex gap-1">
+                            <input type="text" id="billNo" value="BILL-20260527-991" oninput="updateReceipt()" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-mono dark:bg-slate-800 dark:border-slate-700">
+                            <button onclick="regenerateBillNo()" class="px-2.5 bg-slate-100 border border-slate-200 rounded-lg dark:bg-slate-800 dark:border-slate-700 text-slate-500 hover:bg-slate-200">
+                                <i class="fa-solid fa-arrows-rotate"></i>
+                            </button>
+                          </div>
+                        </div>
+                        <div>
+                          <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">วันที่ออกใบเสร็จ</label>
+                          <input type="text" id="billDate" value="2026-05-27 10:45:00" oninput="updateReceipt()" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-mono dark:bg-slate-800 dark:border-slate-700">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. Services / Goods List -->
+                <div class="p-6 rounded-2xl border bg-white border-slate-200 dark:bg-slate-900 dark:border-slate-800 shadow-sm">
+                    <div class="flex items-center justify-between pb-4 mb-4 border-b border-slate-100 dark:border-slate-800">
+                        <div class="flex items-center gap-2 text-sevenGreen">
+                            <i class="fa-solid fa-list-check text-lg"></i>
+                            <h2 class="font-bold text-lg heading-font">รายการสินค้า / บริการ</h2>
+                        </div>
+                        <span id="items-count-badge" class="text-xs bg-slate-100 text-slate-600 py-1 px-2.5 rounded-md font-semibold dark:bg-slate-800 dark:text-slate-300">
+                            0 รายการ
+                        </span>
+                    </div>
+
+                    <!-- Input form row for item appending -->
+                    <div class="bg-slate-50 p-4 rounded-xl border border-slate-100 dark:bg-slate-800/50 dark:border-slate-800 mb-4">
+                        <p class="text-xs font-bold text-slate-400 mb-2">เพิ่มรายการใหม่</p>
+                        <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                            <div class="md:col-span-6">
+                                <label class="block text-[10px] font-bold text-slate-400 mb-1">รายการ</label>
+                                <input type="text" id="tempDesc" placeholder="เช่น ค่าพัฒนาระบบ API" class="w-full px-3 py-1.5 border border-slate-200 rounded-md text-sm dark:bg-slate-800 dark:border-slate-700">
+                            </div>
+                            <div class="md:col-span-2">
+                                <label class="block text-[10px] font-bold text-slate-400 mb-1">จำนวน</label>
+                                <input type="number" id="tempQty" value="1" min="1" class="w-full px-2 py-1.5 border border-slate-200 rounded-md text-sm text-center font-mono dark:bg-slate-800 dark:border-slate-700">
+                            </div>
+                            <div class="md:col-span-3">
+                                <label class="block text-[10px] font-bold text-slate-400 mb-1">ราคา (บาท)</label>
+                                <input type="number" id="tempPrice" value="0" min="0" step="0.1" class="w-full px-3 py-1.5 border border-slate-200 rounded-md text-sm text-right font-mono dark:bg-slate-800 dark:border-slate-700">
+                            </div>
+                            <div class="md:col-span-1">
+                                <button onclick="addItem()" class="w-full p-2 bg-sevenGreen hover:bg-emerald-700 text-white rounded-md transition-colors">
+                                    <i class="fa-solid fa-plus text-lg"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Listed items container -->
+                    <div id="items-list-container" class="space-y-2 max-h-[300px] overflow-y-auto pr-1">
+                        <!-- Dynamic rendering via Javascript -->
+                    </div>
+
+                    <!-- Summary Bottom line in Form -->
+                    <div class="mt-4 pt-4 border-t border-slate-100 flex justify-between items-center dark:border-slate-800">
+                        <span class="font-bold text-slate-500">ยอดรวมทั้งสิ้น:</span>
+                        <span id="form-total-amount" class="text-xl font-bold text-sevenGreen font-mono">
+                            0.00 บาท
+                        </span>
+                    </div>
+                </div>
+
+                <!-- 3. Payment methods checklist & accounts -->
+                <div class="p-6 rounded-2xl border bg-white border-slate-200 dark:bg-slate-900 dark:border-slate-800 shadow-sm">
+                    <div class="flex items-center gap-2 pb-4 mb-4 border-b border-slate-100 dark:border-slate-800 text-sevenGreen">
+                        <i class="fa-solid fa-wallet text-lg"></i>
+                        <h2 class="font-bold text-lg heading-font">ช่องทางการชำระเงิน (สแกนรับเงิน)</h2>
+                    </div>
+
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+                        <label class="flex items-center gap-2 p-3 rounded-xl border cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800 border-slate-200 dark:border-slate-800">
+                            <input type="checkbox" id="payMethodPromptPay" checked onchange="togglePaymentField('promptpay')" class="rounded text-sevenGreen focus:ring-sevenGreen">
+                            <span class="text-xs font-bold">PromptPay</span>
+                        </label>
+                        <label class="flex items-center gap-2 p-3 rounded-xl border cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800 border-slate-200 dark:border-slate-800">
+                            <input type="checkbox" id="payMethodBank" checked onchange="togglePaymentField('bank')" class="rounded text-sevenGreen focus:ring-sevenGreen">
+                            <span class="text-xs font-bold">บัญชีธนาคาร</span>
+                        </label>
+                        <label class="flex items-center gap-2 p-3 rounded-xl border cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800 border-slate-200 dark:border-slate-800">
+                            <input type="checkbox" id="payMethodWallet" onchange="togglePaymentField('wallet')" class="rounded text-sevenGreen focus:ring-sevenGreen">
+                            <span class="text-xs font-bold">TrueMoney</span>
+                        </label>
+                        <label class="flex items-center gap-2 p-3 rounded-xl border cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800 border-slate-200 dark:border-slate-800">
+                            <input type="checkbox" id="payMethodCrypto" onchange="togglePaymentField('crypto')" class="rounded text-sevenGreen focus:ring-sevenGreen">
+                            <span class="text-xs font-bold">Crypto Wallet</span>
+                        </label>
+                    </div>
+
+                    <!-- Forms Input based on selected methods -->
+                    <div class="space-y-4">
+                        <!-- PromptPay Field -->
+                        <div id="field-promptpay" class="p-4 bg-slate-50 rounded-xl border border-slate-100 dark:bg-slate-800/50 dark:border-slate-800 grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-emerald-600 mb-1">เบอร์พร้อมเพย์ (สแกนเจน QR ทันที)</label>
+                                <input type="text" id="payPromptPayNo" value="0637695934" oninput="updateReceipt()" class="w-full px-3 py-1.5 border rounded-lg text-sm dark:bg-slate-800 dark:border-slate-700">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-emerald-600 mb-1">ลิงก์คิวอาร์สแกนเพิ่มเติม (ถ้ามี)</label>
+                                <input type="text" id="payQrUrl" value="https://promptpay.io/0637695934/" oninput="updateReceipt()" class="w-full px-3 py-1.5 border rounded-lg text-sm dark:bg-slate-800 dark:border-slate-700" placeholder="https://...">
+                            </div>
+                        </div>
+
+                        <!-- Bank Field -->
+                        <div id="field-bank" class="p-4 bg-slate-50 rounded-xl border border-slate-100 dark:bg-slate-800/50 dark:border-slate-800 grid grid-cols-1 md:grid-cols-3 gap-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-blue-600 mb-1">ธนาคาร</label>
+                                <input type="text" id="payBankName" value="ธนาคารกสิกรไทย (KBANK)" oninput="updateReceipt()" class="w-full px-3 py-1.5 border rounded-lg text-sm dark:bg-slate-800 dark:border-slate-700">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-blue-600 mb-1">เลขที่บัญชี</label>
+                                <input type="text" id="payBankAccountNo" value="123-4-56789-0" oninput="updateReceipt()" class="w-full px-3 py-1.5 border rounded-lg text-sm dark:bg-slate-800 dark:border-slate-700">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-blue-600 mb-1">ชื่อบัญชี</label>
+                                <input type="text" id="payBankAccountName" value="บมจ. แนทเดฟ (NATTDEV PCL.)" oninput="updateReceipt()" class="w-full px-3 py-1.5 border rounded-lg text-sm dark:bg-slate-800 dark:border-slate-700">
+                            </div>
+                        </div>
+
+                        <!-- TrueMoney Wallet -->
+                        <div id="field-wallet" class="hidden p-4 bg-slate-50 rounded-xl border border-slate-100 dark:bg-slate-800/50 dark:border-slate-800">
+                            <div>
+                                <label class="block text-xs font-semibold text-orange-500 mb-1">เบอร์ TrueMoney Wallet</label>
+                                <input type="text" id="payWalletNo" value="063-769-5934" oninput="updateReceipt()" class="w-full px-3 py-1.5 border rounded-lg text-sm dark:bg-slate-800 dark:border-slate-700">
+                            </div>
+                        </div>
+
+                        <!-- Crypto addresses -->
+                        <div id="field-crypto" class="hidden p-4 bg-slate-50 rounded-xl border border-slate-100 dark:bg-slate-800/50 dark:border-slate-800 space-y-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-amber-500 mb-1">Bitcoin Address (BTC)</label>
+                                <input type="text" id="payCryptoBtc" value="bc1qxy2kg3ut7wvufgz0ecz3df02f598urq8qpqy" oninput="updateReceipt()" class="w-full px-3 py-1.5 border rounded-lg text-xs font-mono dark:bg-slate-800 dark:border-slate-700">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-indigo-500 mb-1">Ethereum Address (ETH / ERC-20)</label>
+                                <input type="text" id="payCryptoEth" value="0x71C7656EC7ab88b098defB751B7401B5f6d1476B" oninput="updateReceipt()" class="w-full px-3 py-1.5 border rounded-lg text-xs font-mono dark:bg-slate-800 dark:border-slate-700">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-4">
+                        <label class="block text-xs font-semibold text-slate-400 mb-1">หมายเหตุท้ายใบเสร็จ</label>
+                        <textarea id="receiptNotes" rows="2" oninput="updateReceipt()" class="w-full px-3 py-2 bg-slate-50 border rounded-lg text-xs dark:bg-slate-800 dark:border-slate-700">ขอบคุณที่เลือกใช้บริการ NattDev ยินดีให้บริการในครั้งถัดไปครับ</textarea>
+                    </div>
+                </div>
+
+                <!-- Main trigger button inside form -->
+                <button onclick="saveAndGoToPrint()" class="w-full py-4 bg-sevenGreen hover:bg-emerald-700 text-white rounded-2xl font-bold flex items-center justify-center gap-2 shadow-lg transition-transform transform active:scale-95 text-base">
+                    <i class="fa-solid fa-cloud-arrow-up"></i> บันทึกและออกบิลใบเสร็จ (Save Receipt)
+                </button>
+
+            </div>
+
+            <!-- RIGHT COLUMN: THERMAL RECEIPT PREVIEW (80mm width standard) -->
+            <div class="lg:col-span-5 flex flex-col items-center">
+                
+                <div class="w-full max-w-[360px] sticky top-20">
+                    
+                    <div class="flex items-center justify-between mb-3 px-2 no-print">
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-400">
+                            <i class="fa-solid fa-eye mr-1"></i> พรีวิวใบเสร็จความร้อน
+                        </span>
+                        
+                        <!-- Quick printer buttons -->
+                        <div class="flex gap-1.5">
+                            <button onclick="printSlip()" class="text-xs flex items-center gap-1.5 py-1 px-3 bg-slate-200 hover:bg-slate-300 rounded-lg font-bold transition-colors dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200">
+                                <i class="fa-solid fa-print"></i> พิมพ์
+                            </button>
+                            <button onclick="saveAndGoToPrint()" class="text-xs flex items-center gap-1.5 py-1 px-3 bg-sevenGreen hover:bg-emerald-700 text-white rounded-lg font-bold transition-colors">
+                                <i class="fa-solid fa-bookmark"></i> บันทึกบิล
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- LIVE THERMAL RECEIPT SLIP -->
+                    <div id="thermal-receipt-slip" class="bg-white text-black p-6 rounded-none shadow-2xl border border-slate-200 mx-auto w-full max-w-[340px] receipt-font text-[11px] leading-relaxed relative">
+                        
+                        <!-- Top Cut design lines -->
+                        <div class="absolute -top-3 left-0 right-0 h-3 flex justify-around overflow-hidden text-slate-300 pointer-events-none no-print">
+                            <span>- -</span><span>- -</span><span>- -</span><span>- -</span><span>- -</span><span>- -</span><span>- -</span><span>- -</span><span>- -</span><span>- -</span><span>- -</span>
+                        </div>
+
+                        <!-- Brand Header -->
+                        <div class="text-center space-y-1 border-b border-dashed border-slate-300 pb-3 mb-3">
+                            <div id="slip-badge-logo" class="text-xs font-bold tracking-widest bg-black text-white px-2 py-0.5 inline-block mb-1">
+                                NattDev PCL.
+                            </div>
+                            <p id="slip-shop-name" class="font-bold text-sm leading-tight uppercase">
+                                บริษัท แนทเดฟ จำกัด (มหาชน)
+                            </p>
+                            <p class="text-[9px] text-gray-500">
+                                โทร: <span id="slip-tel">063-769-5934</span> | เลขผู้เสียภาษี: <span id="slip-tax-id">0105565000123</span>
+                            </p>
+                            <p class="text-[10px] uppercase font-semibold text-gray-700 pt-1">
+                                ใบรับชำระเงิน / ใบกำกับภาษีอย่างย่อ
+                            </p>
+                            <p class="text-[9px] text-gray-500">
+                                RECEIPT PAYMENT (ABB)
+                            </p>
+                        </div>
+
+                        <!-- Metadata details -->
+                        <div class="space-y-0.5 border-b border-dashed border-slate-300 pb-2.5 mb-2.5">
+                            <div class="flex justify-between">
+                                <span>BILL NO:</span>
+                                <span id="slip-bill-no" class="font-bold">AUTO</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span>DATE:</span>
+                                <span id="slip-bill-date">AUTO</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span>CASHIER:</span>
+                                <span>SYSTEM ADMIN</span>
+                            </div>
+                            <div class="flex justify-between mt-1 text-gray-700">
+                                <span>CUSTOMER:</span>
+                                <span id="slip-customer-name" class="font-semibold">-</span>
+                            </div>
+                            <div id="slip-customer-address" class="text-right text-[9px] text-gray-500 truncate">
+                                -
+                            </div>
+                        </div>
+
+                        <!-- Table Headers -->
+                        <div class="grid grid-cols-12 font-bold border-b border-dashed border-slate-300 pb-1.5 mb-1.5 text-gray-700">
+                            <span class="col-span-7">รายการ</span>
+                            <span class="col-span-2 text-center">จำนวน</span>
+                            <span class="col-span-3 text-right">จำนวนเงิน</span>
+                        </div>
+
+                        <!-- Dynamic Items in slip -->
+                        <div id="slip-items-list" class="space-y-2 border-b border-dashed border-slate-300 pb-3 mb-3">
+                            <!-- JS Inject -->
+                        </div>
+
+                        <!-- Mathematical summaries -->
+                        <div class="space-y-1 border-b border-dashed border-slate-300 pb-3 mb-3">
+                            <div class="flex justify-between">
+                                <span>มูลค่าก่อนภาษี (VAT Excl.):</span>
+                                <span id="slip-subtotal">0.00</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span>ภาษีมูลค่าเพิ่ม VAT 7%:</span>
+                                <span id="slip-vat">0.00</span>
+                            </div>
+                            <div class="flex justify-between text-xs font-bold pt-1 border-t border-slate-100">
+                                <span>ยอดรวมสุทธิ (TOTAL):</span>
+                                <span id="slip-grand-total">0.00 บาท</span>
+                            </div>
+                        </div>
+
+                        <!-- Payment Channels rendering on receipt -->
+                        <div id="slip-payments-box" class="bg-slate-50 p-2.5 rounded text-[10px] space-y-1 mb-3 border border-slate-100">
+                            <p class="font-bold text-gray-700 uppercase border-b border-slate-200 pb-0.5 mb-1">ช่องทางชำระเงินที่ระบุ</p>
+                            
+                            <!-- PromptPay -->
+                            <div id="slip-pay-promptpay" class="flex justify-between">
+                                <span>พร้อมเพย์:</span>
+                                <span id="slip-pay-promptpay-no" class="font-bold">0637695934</span>
+                            </div>
+
+                            <!-- Bank -->
+                            <div id="slip-pay-bank" class="space-y-0.5">
+                                <div class="flex justify-between">
+                                    <span>ธนาคาร:</span>
+                                    <span id="slip-pay-bank-name">-</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span>เลขที่บัญชี:</span>
+                                    <span id="slip-pay-bank-acc" class="font-bold">-</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span>ชื่อบัญชี:</span>
+                                    <span id="slip-pay-bank-title">-</span>
+                                </div>
+                            </div>
+
+                            <!-- TrueMoney -->
+                            <div id="slip-pay-wallet" class="flex justify-between">
+                                <span>TrueMoney:</span>
+                                <span id="slip-pay-wallet-no" class="font-bold">-</span>
+                            </div>
+
+                            <!-- Cryptocurrencies -->
+                            <div id="slip-pay-crypto" class="space-y-1 pt-1 border-t border-slate-200">
+                                <div id="slip-pay-crypto-btc">
+                                    <span class="block text-[8px] text-gray-500 font-bold">BTC WALLET ADDRESS:</span>
+                                    <span id="slip-pay-crypto-btc-add" class="block text-[8px] break-all font-mono bg-white p-0.5 border">-</span>
+                                </div>
+                                <div id="slip-pay-crypto-eth">
+                                    <span class="block text-[8px] text-gray-500 font-bold">ETH ADDRESS:</span>
+                                    <span id="slip-pay-crypto-eth-add" class="block text-[8px] break-all font-mono bg-white p-0.5 border">-</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- QR / Barcode interactive render -->
+                        <div class="text-center space-y-3 pt-2">
+                            <div class="flex flex-col items-center justify-center">
+                                <p class="text-[9px] font-bold text-gray-500 uppercase tracking-widest mb-1">QR PAYMENT / SCAN TO PAY</p>
+                                <div class="bg-white p-2 border border-slate-200 inline-block rounded shadow-sm">
+                                    <img id="slip-qr-image" src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=NattDev" alt="QR Code Payment" class="w-28 h-28 object-contain">
+                                </div>
+                                <p class="text-[8px] text-gray-400 mt-1">สแกนชำระเงินผ่านแอปธนาคารมือถือ</p>
+                            </div>
+
+                            <!-- Thermal Barcode Representation -->
+                            <div class="flex flex-col items-center justify-center pt-2 border-t border-dashed border-slate-200">
+                                <div id="slip-barcode-bars" class="flex items-center justify-center gap-[1.5px] h-10 overflow-hidden mb-1">
+                                    <!-- Dynamic bars created by JS -->
+                                </div>
+                                <span id="slip-barcode-text" class="text-[9px] font-mono tracking-widest font-semibold">AUTO</span>
+                            </div>
+                        </div>
+
+                        <!-- Greeting Note -->
+                        <div class="text-center space-y-1.5 pt-4 mt-4 border-t border-dashed border-slate-300">
+                            <p id="slip-greeting-note" class="font-sans text-[10px] leading-relaxed text-gray-600 italic">
+                                ขอบคุณที่ใช้บริการ
+                            </p>
+                            <div class="text-xs font-bold text-gray-800 uppercase">
+                                NattDev PCL.
+                            </div>
+                            <p class="text-[8px] text-gray-400">
+                                *** ขอบคุณที่สนับสนุนผู้พัฒนาซอฟต์แวร์ไทย ***
+                            </p>
+                        </div>
+
+                    </div>
+
+                    <!-- TIPS FOR SUCCESSFUL THERMAL PRINTS -->
+                    <div class="mt-4 p-4 rounded-xl bg-blue-50 border border-blue-200 text-xs flex gap-2.5 dark:bg-slate-900 dark:border-slate-800 no-print">
+                        <span class="text-blue-500 text-lg">💡</span>
+                        <div>
+                            <h4 class="font-bold text-blue-800 dark:text-blue-300">พิมพ์บิลความร้อนให้คมชัด</h4>
+                            <p class="text-slate-600 dark:text-slate-400 mt-0.5 leading-relaxed">
+                                ตั้งค่าหน้ากระดาษเป็น Roll Paper 80mm หรือ 58mm ในตัวเลือกเบราว์เซอร์ พร้อมทั้งติ๊กเลือก "Background graphics" หรือ "กราฟิกพื้นหลัง" เพื่อแสดงบาร์โค้ด
+                            </p>
+                        </div>
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- ======================================================== -->
+        <!-- TAB: ADMIN CONTROL CENTER (DASHBOARD)                     -->
+        <!-- ======================================================== -->
+        <div id="tab-admin-content" class="hidden space-y-6 no-print">
+            
+            <!-- Dashboard Key Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div class="p-5 rounded-2xl border bg-white border-slate-200 dark:bg-slate-900 dark:border-slate-800 shadow-sm">
+                    <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">จำนวนบิลที่เก็บในประวัติ</p>
+                    <p id="admin-bills-count" class="text-2xl font-bold mt-1 text-sevenGreen">0 ฉบับ</p>
+                </div>
+                <div class="p-5 rounded-2xl border bg-white border-slate-200 dark:bg-slate-900 dark:border-slate-800 shadow-sm">
+                    <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">ยอดเงินรวมในระบบ</p>
+                    <p id="admin-total-revenue" class="text-2xl font-bold mt-1 text-sevenGreen">0.00 บาท</p>
+                </div>
+                <div class="p-5 rounded-2xl border bg-white border-slate-200 dark:bg-slate-900 dark:border-slate-800 shadow-sm">
+                    <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">ประเภทฐานข้อมูล</p>
+                    <p class="text-sm font-semibold mt-1.5 text-blue-500 flex items-center gap-1.5">
+                        <i class="fa-solid fa-cloud"></i> Browser Session Storage
+                    </p>
+                </div>
+                <div class="p-5 rounded-2xl border bg-white border-slate-200 dark:bg-slate-900 dark:border-slate-800 shadow-sm">
+                    <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Maintenance Mode</p>
+                    <button onclick="toggleMaintenance()" class="mt-1 flex items-center gap-1.5 text-sm font-semibold">
+                        <span id="maintenance-badge" class="text-slate-400">⚪ ปิดอยู่</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Double-Columns Grid -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                
+                <!-- Saved Bills List Table -->
+                <div class="lg:col-span-8 p-6 rounded-2xl border bg-white border-slate-200 dark:bg-slate-900 dark:border-slate-800 shadow-sm">
+                    <div class="flex items-center justify-between pb-4 mb-4 border-b border-slate-100 dark:border-slate-800">
+                        <h3 class="font-bold text-lg heading-font">ประวัติรายการใบเสร็จรับเงิน</h3>
+                        <span class="text-xs bg-emerald-100 text-sevenGreen py-1 px-2.5 rounded-full font-bold">
+                            Live Management
+                        </span>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm">
+                            <thead>
+                                <tr class="text-xs uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800">
+                                    <th class="py-3 px-2">เลขใบเสร็จ</th>
+                                    <th class="py-3 px-2">ลูกค้า</th>
+                                    <th class="py-3 px-2 text-right">ยอดชำระสุทธิ</th>
+                                    <th class="py-3 px-2">วันที่สร้าง</th>
+                                    <th class="py-3 px-2 text-center">จัดการ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="admin-table-body" class="divide-y divide-slate-100 dark:divide-slate-800">
+                                <!-- JS Injects -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Admin Global settings form -->
+                <div class="lg:col-span-4 p-6 rounded-2xl border bg-white border-slate-200 dark:bg-slate-900 dark:border-slate-800 shadow-sm space-y-5">
+                    <div class="flex items-center gap-2 pb-4 border-b border-slate-100 dark:border-slate-800 text-sevenGreen">
+                        <i class="fa-solid fa-gears text-lg"></i>
+                        <h3 class="font-bold text-lg heading-font">ตั้งค่าส่วนกลางระบบ</h3>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 mb-1">ชื่อนิติบุคคลผู้รับเงิน</label>
+                        <input type="text" id="adminCompName" value="บริษัท แนทเดฟ จำกัด (มหาชน)" oninput="applyAdminConfig()" class="w-full px-3 py-2 border rounded-lg text-sm dark:bg-slate-800 dark:border-slate-700">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 mb-1">เบอร์ติดต่อบริษัท</label>
+                        <input type="text" id="adminCompTel" value="063-769-5934" oninput="applyAdminConfig()" class="w-full px-3 py-2 border rounded-lg text-sm dark:bg-slate-800 dark:border-slate-700">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 mb-1">เลขประจำตัวผู้เสียภาษี</label>
+                        <input type="text" id="adminCompTaxId" value="0105565000123" oninput="applyAdminConfig()" class="w-full px-3 py-2 border rounded-lg text-sm dark:bg-slate-800 dark:border-slate-700">
+                    </div>
+
+                    <div class="pt-4 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-400 space-y-2">
+                        <p class="font-bold text-slate-500 dark:text-slate-300">ข้อมูลพัฒนาและลิขสิทธิ์</p>
+                        <p><i class="fa-solid fa-code text-sevenGreen"></i> พัฒนาโดย NattDev จำกัด (มหาชน)</p>
+                        <p><i class="fa-solid fa-database text-sevenOrange"></i> ข้อมูลจำลองใน Browser Local Storage</p>
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+
+    </main>
+
+    <!-- FOOTER SECTION -->
+    <footer class="mt-auto border-t bg-white border-slate-200 dark:bg-slate-900 dark:border-slate-800 py-8 px-4 sm:px-6 lg:px-8 no-print">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6 text-sm">
+            <div class="space-y-1 text-center md:text-left">
+                <p class="font-bold text-sevenGreen">บริษัท แนทเดฟ จำกัด (มหาชน)</p>
+                <p class="text-xs text-slate-400">NattDev Public Company Limited</p>
+                <p class="text-xs text-slate-400">ระบบอำนวยความสะดวกในการจัดทำและพรีวิวสลิปชำระเงินที่สมจริงที่สุด</p>
+            </div>
+
+            <div class="flex gap-4 text-xs font-medium">
+                <a href="https://www.facebook.com/share/1B5CFE3BBC/?mibextid=wwXIfr" target="_blank" class="hover:text-sevenGreen flex items-center gap-1">
+                    Facebook <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                </a>
+                <a href="https://line.me/ti/g2/AMkf59O56XfZQn1Tgp_ER7Jqpm-ObPGyWR15MQ" target="_blank" class="hover:text-sevenGreen flex items-center gap-1">
+                    Line Group <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                </a>
+                <span class="text-slate-300 dark:text-slate-700">|</span>
+                <span class="text-slate-400">โทร: 063-769-5934</span>
+            </div>
+        </div>
+        
+        <div class="max-w-7xl mx-auto text-center text-[10px] text-slate-400 mt-6 pt-6 border-t border-slate-100 dark:border-slate-800">
+            &copy; 2026 NattDev PCL. All rights reserved. มุ่งมั่นสร้างสรรค์เทคโนโลยีเพื่อชุมชนโปรแกรมเมอร์ไทย
+        </div>
+    </footer>
+
+    <!-- SYSTEM ALERTS OVERLAYS (No browser Native alerts) -->
+    <div id="toast-message" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-slate-900 text-white px-5 py-3 rounded-xl shadow-2xl border border-slate-800 flex items-center gap-2.5 text-xs font-bold">
+            <i class="fa-solid fa-circle-check text-green-400 text-base"></i>
+            <span id="toast-text">สำเร็จ!</span>
+        </div>
+    </div>
+
+    <!-- MAIN JAVASCRIPT CONTROLLER LOGICS -->
+    <script>
+        // --- IN-MEMORY & LOCAL STORAGE DATABASE ---
+        let billsCollection = [];
+        let itemsCollection = [
+            { description: 'บริการพัฒนาเว็บไซต์ (Web Application)', qty: 1, price: 15000 },
+            { description: 'ค่าดูแลรักษาระบบ (Monthly Cloud Maintenance)', qty: 1, price: 2500 },
+            { description: 'โดเมนเนม + SSL Certificate (.com)', qty: 1, price: 950 }
+        ];
+
+        let isMaintenanceMode = false;
+        let isDarkModeActive = false;
+
+        // --- ONLOAD INITIALIZATION ---
+        window.onload = function() {
+            // Setup default date and invoice ID
+            regenerateBillNo();
+            
+            // Seed sample bills if empty
+            seedInitialBills();
+
+            // Perform initial rendering
+            updateItemsFormList();
+            updateReceipt();
+            renderAdminDashboard();
+        };
+
+        // Seed some history bills
+        function seedInitialBills() {
+            billsCollection = [
+                {
+                    id: 'BILL-20260520-4122',
+                    date: '2026-05-20 14:32:10',
+                    shopName: 'บริษัท แนทเดฟ จำกัด (มหาชน)',
+                    customerName: 'คุณสมชาย ใจดี',
+                    items: [
+                        { description: 'ออกแบบ UI/UX Mobile App', qty: 1, price: 8500 },
+                        { description: 'ค่าโฮสติ้งรายปี SSD VPS', qty: 1, price: 3200 }
+                    ],
+                    total: 11700
+                },
+                {
+                    id: 'BILL-20260525-8321',
+                    date: '2026-05-25 09:15:44',
+                    shopName: 'บริษัท แนทเดฟ จำกัด (มหาชน)',
+                    customerName: 'บจก. ไทยแอดวานซ์',
+                    items: [
+                        { description: 'พัฒนาระบบหลังบ้าน API Node.js', qty: 1, price: 25000 }
+                    ],
+                    total: 25000
+                }
+            ];
+        }
+
+        // --- COMPONENT ACTIONS ---
+
+        // Auto random Bill and Date
+        function regenerateBillNo() {
+            const now = new Date();
+            const dateStr = now.toISOString().slice(0, 10).replace(/-/g, '');
+            const randomNum = Math.floor(1000 + Math.random() * 9000);
+            
+            document.getElementById('billNo').value = `BILL-${dateStr}-${randomNum}`;
+            
+            // Format to YYYY-MM-DD HH:MM:SS
+            const formattedDate = now.getFullYear() + '-' + 
+                String(now.getMonth() + 1).padStart(2, '0') + '-' + 
+                String(now.getDate()).padStart(2, '0') + ' ' + 
+                String(now.getHours()).padStart(2, '0') + ':' + 
+                String(now.getMinutes()).padStart(2, '0') + ':' + 
+                String(now.getSeconds()).padStart(2, '0');
+            
+            document.getElementById('billDate').value = formattedDate;
+            updateReceipt();
+        }
+
+        // Add item to active service items
+        function addItem() {
+            const desc = document.getElementById('tempDesc').value.trim();
+            const qty = parseInt(document.getElementById('tempQty').value);
+            const price = parseFloat(document.getElementById('tempPrice').value);
+
+            if (!desc || isNaN(qty) || qty <= 0 || isNaN(price) || price <= 0) {
+                showToast('กรุณากรอกข้อมูลรายการและราคาให้ถูกต้อง');
+                return;
+            }
+
+            itemsCollection.push({ description: desc, qty, price });
+            
+            // Reset fields
+            document.getElementById('tempDesc').value = '';
+            document.getElementById('tempQty').value = '1';
+            document.getElementById('tempPrice').value = '0';
+
+            updateItemsFormList();
+            updateReceipt();
+            showToast('เพิ่มรายการบริการเรียบร้อย');
+        }
+
+        // Delete item from array
+        function deleteItem(index) {
+            itemsCollection.splice(index, 1);
+            updateItemsFormList();
+            updateReceipt();
+        }
+
+        // Refresh HTML UI components of Items List on the Form Column
+        function updateItemsFormList() {
+            const container = document.getElementById('items-list-container');
+            const badge = document.getElementById('items-count-badge');
+            container.innerHTML = '';
+            
+            badge.innerText = `${itemsCollection.length} รายการ`;
+
+            if (itemsCollection.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-8 text-slate-400 text-sm">
+                        ยังไม่มีรายการสินค้า/บริการ กรุณากรอกเพิ่มรายการด้านบน
+                    </div>`;
+                document.getElementById('form-total-amount').innerText = '0.00 บาท';
+                return;
+            }
+
+            let sumTotal = 0;
+            itemsCollection.forEach((item, idx) => {
+                const subTotal = item.qty * item.price;
+                sumTotal += subTotal;
+
+                container.innerHTML += `
+                    <div class="flex items-center justify-between p-3 bg-slate-50 hover:bg-slate-100 rounded-lg text-sm border border-slate-100 dark:bg-slate-800/80 dark:border-slate-800 transition-all">
+                        <div class="flex-1 min-w-0 pr-2">
+                            <p class="font-semibold text-slate-900 dark:text-white truncate">${item.description}</p>
+                            <p class="text-xs text-slate-400">
+                                ${item.qty} x ${item.price.toLocaleString(undefined, {minimumFractionDigits: 2})} บาท
+                            </p>
+                        </div>
+                        <div class="flex items-center gap-4">
+                            <span class="font-mono font-bold text-slate-900 dark:text-white">
+                                ${subTotal.toLocaleString(undefined, {minimumFractionDigits: 2})}
+                            </span>
+                            <button onclick="deleteItem(${idx})" class="p-1 text-rose-500 hover:bg-rose-50 rounded dark:hover:bg-rose-950/20">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </div>
+                    </div>`;
+            });
+
+            document.getElementById('form-total-amount').innerText = `${sumTotal.toLocaleString(undefined, {minimumFractionDigits: 2})} บาท`;
+        }
+
+        // Calculate and Update values directly on Thermal Receipt slip
+        function updateReceipt() {
+            // 1. Texts mapping
+            const shopNameVal = document.getElementById('shopName').value;
+            const logoTextVal = document.getElementById('shopLogoText').value;
+            const customerNameVal = document.getElementById('customerName').value;
+            const customerAddrVal = document.getElementById('customerAddress').value;
+            const billNoVal = document.getElementById('billNo').value;
+            const billDateVal = document.getElementById('billDate').value;
+            const notesVal = document.getElementById('receiptNotes').value;
+
+            document.getElementById('slip-shop-name').innerText = shopNameVal || 'NATTDEV STORE';
+            document.getElementById('slip-badge-logo').innerText = logoTextVal || 'NATTDEV';
+            document.getElementById('slip-customer-name').innerText = customerNameVal || 'คุณสมชาย ใจดี';
+            document.getElementById('slip-customer-address').innerText = customerAddrVal || '-';
+            document.getElementById('slip-bill-no').innerText = billNoVal;
+            document.getElementById('slip-bill-date').innerText = billDateVal;
+            document.getElementById('slip-greeting-note').innerText = notesVal || 'ขอบคุณที่เลือกใช้บริการ';
+
+            // Barcode text
+            document.getElementById('slip-barcode-text').innerText = billNoVal;
+            generateBarcodeRepresentation(billNoVal);
+
+            // 2. Calculations of list
+            const slipItemsList = document.getElementById('slip-items-list');
+            slipItemsList.innerHTML = '';
+
+            let total = 0;
+            itemsCollection.forEach(item => {
+                const sub = item.qty * item.price;
+                total += sub;
+
+                slipItemsList.innerHTML += `
+                    <div class="grid grid-cols-12 gap-1 font-sans text-[10px]">
+                        <span class="col-span-7 leading-tight">${item.description}</span>
+                        <span class="col-span-2 text-center">${item.qty}</span>
+                        <span class="col-span-3 text-right">${sub.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
+                    </div>`;
+            });
+
+            const beforeTax = total / 1.07;
+            const vatAmount = total - beforeTax;
+
+            document.getElementById('slip-subtotal').innerText = beforeTax.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+            document.getElementById('slip-vat').innerText = vatAmount.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+            document.getElementById('slip-grand-total').innerText = `${total.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})} บาท`;
+
+            // 3. Update payment channels values on receipt
+            const ppActive = document.getElementById('payMethodPromptPay').checked;
+            const bankActive = document.getElementById('payMethodBank').checked;
+            const walletActive = document.getElementById('payMethodWallet').checked;
+            const cryptoActive = document.getElementById('payMethodCrypto').checked;
+
+            // PromptPay mapping
+            const promptpayNo = document.getElementById('payPromptPayNo').value;
+            const qrUrl = document.getElementById('payQrUrl').value;
+            if (ppActive) {
+                document.getElementById('slip-pay-promptpay').style.display = 'flex';
+                document.getElementById('slip-pay-promptpay-no').innerText = promptpayNo;
+            } else {
+                document.getElementById('slip-pay-promptpay').style.display = 'none';
+            }
+
+            // Bank mapping
+            if (bankActive) {
+                document.getElementById('slip-pay-bank').style.display = 'block';
+                document.getElementById('slip-pay-bank-name').innerText = document.getElementById('payBankName').value;
+                document.getElementById('slip-pay-bank-acc').innerText = document.getElementById('payBankAccountNo').value;
+                document.getElementById('slip-pay-bank-title').innerText = document.getElementById('payBankAccountName').value;
+            } else {
+                document.getElementById('slip-pay-bank').style.display = 'none';
+            }
+
+            // Wallet mapping
+            if (walletActive) {
+                document.getElementById('slip-pay-wallet').style.display = 'flex';
+                document.getElementById('slip-pay-wallet-no').innerText = document.getElementById('payWalletNo').value;
+            } else {
+                document.getElementById('slip-pay-wallet').style.display = 'none';
+            }
+
+            // Crypto mapping
+            if (cryptoActive) {
+                document.getElementById('slip-pay-crypto').style.display = 'block';
+                document.getElementById('slip-pay-crypto-btc-add').innerText = document.getElementById('payCryptoBtc').value;
+                document.getElementById('slip-pay-crypto-eth-add').innerText = document.getElementById('payCryptoEth').value;
+            } else {
+                document.getElementById('slip-pay-crypto').style.display = 'none';
+            }
+
+            // Hide whole payments box if none selected
+            if (!ppActive && !bankActive && !walletActive && !cryptoActive) {
+                document.getElementById('slip-payments-box').style.display = 'none';
+            } else {
+                document.getElementById('slip-payments-box').style.display = 'block';
+            }
+
+            // 4. Generate Interactive Scan QR code image
+            let qrSource = `https://promptpay.io/${promptpayNo}/${total}.png`;
+            if (!ppActive) {
+                qrSource = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(qrUrl || 'NattDev-Bill-Payment')}`;
+            }
+            document.getElementById('slip-qr-image').src = qrSource;
+        }
+
+        // Toggle Payment Inputs display dynamically in form
+        function togglePaymentField(channel) {
+            const checkbox = document.getElementById(`payMethod${channel.charAt(0).toUpperCase() + channel.slice(1)}`);
+            const field = document.getElementById(`field-${channel}`);
+            
+            if (checkbox.checked) {
+                field.classList.remove('hidden');
+            } else {
+                field.classList.add('hidden');
+            }
+            updateReceipt();
+        }
+
+        // Generate virtual visual barcode stripes representation
+        function generateBarcodeRepresentation(seed) {
+            const container = document.getElementById('slip-barcode-bars');
+            container.innerHTML = '';
+            const charList = seed || 'NATTDEV';
+            
+            for (let i = 0; i < charList.length; i++) {
+                const code = charList.charCodeAt(i);
+                if (code % 2 === 0) {
+                    container.innerHTML += `<div class="w-[3px] bg-black h-8"></div><div class="w-[1px] bg-white h-8"></div>`;
+                } else {
+                    container.innerHTML += `<div class="w-[1px] bg-black h-8"></div><div class="w-[2px] bg-white h-8"></div>`;
+                }
+            }
+        }
+
+        // Save active Form details to In-Memory Database and toast feedback
+        function saveAndGoToPrint() {
+            if (itemsCollection.length === 0) {
+                showToast('กรุณาเพิ่มรายการสินค้าหรือบริการอย่างน้อย 1 รายการก่อนทำการเซฟบิล');
+                return;
+            }
+
+            const activeBillNo = document.getElementById('billNo').value;
+            
+            // Check for duplicates and update, or push as new
+            const existingIndex = billsCollection.findIndex(b => b.id === activeBillNo);
+            
+            const currentTotal = itemsCollection.reduce((sum, item) => sum + (item.qty * item.price), 0);
+            
+            const billData = {
+                id: activeBillNo,
+                date: document.getElementById('billDate').value,
+                shopName: document.getElementById('shopName').value,
+                customerName: document.getElementById('customerName').value,
+                items: [...itemsCollection],
+                total: currentTotal
+            };
+
+            if (existingIndex !== -1) {
+                billsCollection[existingIndex] = billData;
+                showToast('อัปเดตข้อมูลบิลใบเสร็จที่เลือกแล้ว!');
+            } else {
+                billsCollection.unshift(billData);
+                showToast('บันทึกบิลใบเสร็จใหม่เข้าสู่ประวัติแล้ว!');
+            }
+
+            renderAdminDashboard();
+        }
+
+        // Printer Trigger helper
+        function printSlip() {
+            window.print();
+        }
+
+        // --- ADMIN SYSTEM PANEL ACTIONS ---
+
+        // Render table history and counters in Admin Tab
+        function renderAdminDashboard() {
+            document.getElementById('admin-bills-count').innerText = `${billsCollection.length} ฉบับ`;
+            
+            const totalRev = billsCollection.reduce((sum, b) => sum + b.total, 0);
+            document.getElementById('admin-total-revenue').innerText = `${totalRev.toLocaleString(undefined, {minimumFractionDigits: 2})} บาท`;
+
+            const tbody = document.getElementById('admin-table-body');
+            tbody.innerHTML = '';
+
+            billsCollection.forEach((bill) => {
+                tbody.innerHTML += `
+                    <tr class="hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors border-b border-slate-100 dark:border-slate-800">
+                        <td class="py-3 px-2 font-mono text-xs font-bold text-sevenGreen">${bill.id}</td>
+                        <td class="py-3 px-2 font-medium">${bill.customerName}</td>
+                        <td class="py-3 px-2 text-right font-mono font-bold">${bill.total.toLocaleString(undefined, {minimumFractionDigits: 2})} บาท</td>
+                        <td class="py-3 px-2 text-xs text-slate-400">${bill.date}</td>
+                        <td class="py-3 px-2 text-center">
+                            <div class="flex justify-center gap-1.5">
+                                <button onclick="previewSpecificBill('${bill.id}')" class="p-1.5 hover:bg-emerald-50 rounded text-sevenGreen dark:hover:bg-emerald-950/30" title="ดู/แก้ไขบิลนี้">
+                                    <i class="fa-solid fa-eye text-xs"></i>
+                                </button>
+                                <button onclick="deleteBillFromAdmin('${bill.id}')" class="p-1.5 hover:bg-rose-50 rounded text-rose-500 dark:hover:bg-rose-950/30" title="ลบออกจากระบบ">
+                                    <i class="fa-solid fa-trash text-xs"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>`;
+            });
+        }
+
+        // Preview back specific bill inside generator and thermal slip
+        function previewSpecificBill(billId) {
+            const target = billsCollection.find(b => b.id === billId);
+            if (!target) return;
+
+            document.getElementById('billNo').value = target.id;
+            document.getElementById('billDate').value = target.date;
+            document.getElementById('shopName').value = target.shopName;
+            document.getElementById('customerName').value = target.customerName;
+            
+            // Hydrate items
+            itemsCollection = [...target.items];
+            
+            updateItemsFormList();
+            updateReceipt();
+            switchTab('generator');
+            showToast(`เปิดแสดงบิล ${billId} แล้ว`);
+        }
+
+        // Delete bill from history list
+        function deleteBillFromAdmin(billId) {
+            billsCollection = billsCollection.filter(b => b.id !== billId);
+            renderAdminDashboard();
+            showToast('ลบประวัติใบเสร็จเรียบร้อย');
+        }
+
+        // Toggle maintenance simulated switch
+        function toggleMaintenance() {
+            isMaintenanceMode = !isMaintenanceMode;
+            const badge = document.getElementById('maintenance-badge');
+            const banner = document.getElementById('maintenance-banner');
+            
+            if (isMaintenanceMode) {
+                badge.innerHTML = `<span class="text-amber-500">🔴 เปิดใช้งานอยู่</span>`;
+                banner.classList.remove('hidden');
+                showToast('เปิด Maintenance Mode แล้ว');
+            } else {
+                badge.innerHTML = `<span class="text-slate-400">⚪ ปิดอยู่</span>`;
+                banner.classList.add('hidden');
+                showToast('ปิด Maintenance Mode แล้ว');
+            }
+        }
+
+        // Apply global corporate adjustments
+        function applyAdminConfig() {
+            const adminCompName = document.getElementById('adminCompName').value;
+            const adminCompTel = document.getElementById('adminCompTel').value;
+            const adminCompTaxId = document.getElementById('adminCompTaxId').value;
+
+            document.getElementById('shopName').value = adminCompName;
+            document.getElementById('slip-tel').innerText = adminCompTel;
+            document.getElementById('slip-tax-id').innerText = adminCompTaxId;
+
+            updateReceipt();
+        }
+
+        // --- UTILS & WORKFLOW HELPERS ---
+
+        // Custom Toast feedback
+        function showToast(text) {
+            const toast = document.getElementById('toast-message');
+            document.getElementById('toast-text').innerText = text;
+            toast.style.opacity = '1';
+            toast.style.transform = 'translateY(0)';
+            
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(20px)';
+            }, 2500);
+        }
+
+        // Tab switches logic
+        function switchTab(tabId) {
+            const genContent = document.getElementById('tab-generator-content');
+            const adminContent = document.getElementById('tab-admin-content');
+            
+            const navGen = document.getElementById('nav-generator');
+            const navAdmin = document.getElementById('nav-admin');
+
+            if (tabId === 'generator') {
+                genContent.classList.remove('hidden');
+                adminContent.classList.add('hidden');
+                
+                navGen.className = "px-4 py-2 rounded-lg text-sevenGreen bg-slate-100 dark:bg-slate-800 font-bold";
+                navAdmin.className = "px-4 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300";
+            } else if (tabId === 'admin') {
+                genContent.classList.add('hidden');
+                adminContent.classList.remove('hidden');
+
+                navGen.className = "px-4 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300";
+                navAdmin.className = "px-4 py-2 rounded-lg text-sevenGreen bg-slate-100 dark:bg-slate-800 font-bold";
+                
+                renderAdminDashboard();
+            }
+        }
+
+        // Dark mode simulation
+        function toggleDarkMode() {
+            isDarkModeActive = !isDarkModeActive;
+            const htmlEl = document.documentElement;
+            const themeIcon = document.getElementById('theme-icon');
+
+            if (isDarkModeActive) {
+                htmlEl.classList.add('dark');
+                themeIcon.className = "fa-solid fa-sun";
+            } else {
+                htmlEl.classList.remove('dark');
+                themeIcon.className = "fa-solid fa-moon";
+            }
+        }
+    </script>
+</body>
+</html>
+
+```
